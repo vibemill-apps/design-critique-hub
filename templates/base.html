@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mood Board Collab</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; color: #333; line-height: 1.6; }
+        nav { background: #fff; border-bottom: 1px solid #e0e0e0; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        nav .brand { font-weight: bold; font-size: 1.2rem; color: #4a90d9; }
+        nav a { margin-left: 1rem; text-decoration: none; color: #4a90d9; }
+        .container { max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+        .flash { padding: 0.5rem 1rem; border-radius: 4px; margin-bottom: 1rem; }
+        .flash.success { background: #d4edda; color: #155724; }
+        .flash.error { background: #f8d7da; color: #721c24; }
+        .flash.info { background: #d1ecf1; color: #0c5460; }
+        .card { background: #fff; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); padding: 1.5rem; margin-bottom: 1rem; }
+        .card img { max-width: 100%; border-radius: 4px; margin: 1rem 0; }
+        .card h2 { margin-bottom: 0.5rem; }
+        .card .meta { font-size: 0.875rem; color: #777; }
+        .btn { display: inline-block; padding: 0.5rem 1rem; border-radius: 4px; text-decoration: none; border: none; cursor: pointer; }
+        .btn-primary { background: #4a90d9; color: #fff; }
+        .btn-secondary { background: #6c757d; color: #fff; }
+        .btn-danger { background: #dc3545; color: #fff; }
+        .btn-sm { font-size: 0.875rem; padding: 0.25rem 0.5rem; }
+        form label { display: block; margin: 0.5rem 0 0.25rem; }
+        form input, form textarea { width: 100%; padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; }
+        form textarea { min-height: 100px; }
+        .comment { border-left: 2px solid #e0e0e0; padding-left: 1rem; margin: 0.5rem 0; }
+        .comment .pin { font-size: 0.8rem; color: #888; }
+        .reactions { display: flex; gap: 1rem; margin-top: 1rem; }
+        .reaction-link { text-decoration: none; color: #4a90d9; padding: 0.25rem 0.5rem; border: 1px solid #ddd; border-radius: 4px; }
+        .reaction-link:hover { background: #e8f0fe; }
+        .pagination { display: flex; justify-content: center; gap: 0.5rem; margin: 2rem 0; }
+        .pagination a { padding: 0.5rem 1rem; border: 1px solid #ddd; border-radius: 4px; text-decoration: none; color: #4a90d9; }
+        .pagination a:hover { background: #e8f0fe; }
+        .auth-form { max-width: 400px; margin: 0 auto; }
+        .auth-form .switch { margin-top: 1rem; text-align: center; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="/" class="brand">MoodBoard Collab</a>
+        <div>
+            {% if current_user.is_authenticated %}
+                <span>Hi, {{ current_user.username }}</span>
+                <a href="/create">New Board</a>
+                <a href="/logout">Logout</a>
+            {% else %}
+                <a href="/login">Login</a>
+                <a href="/register">Register</a>
+            {% endif %}
+        </div>
+    </nav>
+    <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        {% if page == 'feed' %}
+            <h1>Mood Board Feed</h1>
+            {% for post in posts %}
+                <div class="card">
+                    <h2><a href="/post/{{ post.id }}">{{ post.title }}</a></h2>
+                    <div class="meta">by {{ post.author.username }} on {{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                    {% if post.image_url %}
+                        <img src="{{ post.image_url }}" alt="{{ post.title }}">
+                    {% endif %}
+                    <p>{{ post.description[:200] }}{% if post.description|length > 200 %}...{% endif %}</p>
+                    <div class="reactions">
+                        <a href="/react/{{ post.id }}/like" class="reaction-link">👍 {{ post.like_count }}</a>
+                        <a href="/react/{{ post.id }}/heart" class="reaction-link">❤️ {{ post.heart_count }}</a>
+                        <span>{{ post.comments|length }} comments</span>
+                    </div>
+                </div>
+            {% else %}
+                <p>No posts yet. <a href="/create">Create the first mood board!</a></p>
+            {% endfor %}
+            {% if pagination.pages > 1 %}
+                <div class="pagination">
+                    {% if pagination.has_prev %}
+                        <a href="?page={{ pagination.prev_num }}">Previous</a>
+                    {% endif %}
+                    {% for num in pagination.iter_pages() %}
+                        {% if num %}
+                            {% if num == pagination.page %}
+                                <span>{{ num }}</span>
+                            {% else %}
+                                <a href="?page={{ num }}">{{ num }}</a>
+                            {% endif %}
+                        {% else %}
+                            <span>...</span>
+                        {% endif %}
+                    {% endfor %}
+                    {% if pagination.has_next %}
+                        <a href="?page={{ pagination.next_num }}">Next</a>
+                    {% endif %}
+                </div>
+            {% endif %}
+        {% elif page == 'post' %}
+            <div class="card">
+                <h2>{{ post.title }}</h2>
+                <div class="meta">by {{ post.author.username }} on {{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                {% if post.image_url %}
+                    <img src="{{ post.image_url }}" alt="{{ post.title }}">
+                {% endif %}
+                <p>{{ post.description }}</p>
+                <div class="reactions">
+                    <a href="/react/{{ post.id }}/like" class="reaction-link">👍 {{ post.like_count }}</a>
+                    <a href="/react/{{ post.id }}/heart" class="reaction-link">❤️ {{ post.heart_count }}</a>
+                </div>
+            </div>
+            <h3>Comments</h3>
+            {% for comment in post.comments %}
+                <div class="comment">
+                    <strong>{{ comment.author.username }}</strong> <span class="pin">{% if comment.pin_x and comment.pin_y %}(pinned: x={{ comment.pin_x }}, y={{ comment.pin_y }}){% endif %}</span>
+                    <p>{{ comment.content }}</p>
+                    <small>{{ comment.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                </div>
+            {% else %}
+                <p>No comments yet.</p>
+            {% endfor %}
+            {% if current_user.is_authenticated %}
+                <form action="/post/{{ post.id }}/comment" method="POST" style="margin-top: 1rem;">
+                    <label for="content">Add a comment:</label>
+                    <textarea name="content" id="content" required></textarea>
+                    <label for="pin_x">Pin X (optional):</label>
+                    <input type="number" step="any" name="pin_x" id="pin_x">
+                    <label for="pin_y">Pin Y (optional):</label>
+                    <input type="number" step="any" name="pin_y" id="pin_y">
+                    <button type="submit" class="btn btn-primary">Submit</button>
+                </form>
+            {% else %}
+                <p><a href="/login">Login</a> to comment.</p>
+            {% endif %}
+            <a href="/" class="btn btn-secondary" style="margin-top: 1rem;">Back to feed</a>
+        {% elif page == 'create' %}
+            <h1>Create New Mood Board</h1>
+            <form method="POST" action="/create">
+                <label for="title">Title *</label>
+                <input type="text" name="title" id="title" required>
+                <label for="description">Description</label>
+                <textarea name="description" id="description"></textarea>
+                <label for="image_url">Image URL</label>
+                <input type="url" name="image_url" id="image_url" placeholder="https://example.com/image.jpg">
+                <button type="submit" class="btn btn-primary" style="margin-top: 1rem;">Create</button>
+            </form>
+            <a href="/" class="btn btn-secondary" style="margin-top: 1rem;">Cancel</a>
+        {% elif page == 'auth' %}
+            <div class="auth-form">
+                {% if auth_mode == 'login' %}
+                    <h1>Login</h1>
+                    <form method="POST" action="/login">
+                        <label for="username">Username</label>
+                        <input type="text" name="username" id="username" required>
+                        <label for="password">Password</label>
+                        <input type="password" name="password" id="password" required>
+                        <button type="submit" class="btn btn-primary" style="margin-top: 1rem;">Login</button>
+                    </form>
+                    <div class="switch">Don't have an account? <a href="/register">Register</a></div>
+                {% else %}
+                    <h1>Register</h1>
+                    <form method="POST" action="/register">
+                        <label for="username">Username</label>
+                        <input type="text" name="username" id="username" required>
+                        <label for="email">Email</label>
+                        <input type="email" name="email" id="email" required>
+                        <label for="password">Password</label>
+                        <input type="password" name="password" id="password" required>
+                        <label for="confirm">Confirm Password</label>
+                        <input type="password" name="confirm" id="confirm" required>
+                        <button type="submit" class="btn btn-primary" style="margin-top: 1rem;">Register</button>
+                    </form>
+                    <div class="switch">Already have an account? <a href="/login">Login</a></div>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>
+<!-- idk -->
